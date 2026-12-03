@@ -47,6 +47,7 @@ const els = {
   historyExport: document.getElementById("history-export"),
   optionsLink: document.getElementById("options-link"),
   langToggle: document.getElementById("lang-toggle"),
+  openSide: document.getElementById("open-side"),
   privateNote: document.getElementById("private-note"),
 };
 
@@ -638,3 +639,53 @@ browser.action.setBadgeText({ text: "" }).catch(() => {}); // 開いた時点で
 consumePending();
 
 renderHistory();
+
+// ---------- ポップアップ → サイドパネル/サイドバーへの切り替え ----------
+// ポップアップはブラウザの仕様で、外側の操作（クリック・スクロール等）で自動的に閉じる。
+// 閉じずに見続けたい場合のために、サイドパネル（Chrome/Edge）・サイドバー（Firefox）で開き直せるようにする。
+// 表示中の検索は、専用キー（storage.session）で受け渡す。pendingQuery（右クリック・ショートカット用）とは分けている。
+const HANDOFF_KEY = "handoffQuery";
+const HANDOFF_TTL_MS = 60 * 1000;
+const isSidePanelPage = location.pathname.endsWith("sidepanel.html");
+
+async function openInSidePanel() {
+  try {
+    // どちらのAPIも、ユーザー操作の直後でないと拒否される。Firefoxは最初に同期的に呼ぶ必要がある。
+    if (browser.sidebarAction && typeof browser.sidebarAction.open === "function") {
+      browser.sidebarAction.open().catch(() => {}); // Firefox: 同期的に呼ぶ（ジェスチャー維持）
+    } else if (globalThis.chrome?.sidePanel?.open) {
+      const win = await browser.windows.getCurrent();
+      await chrome.sidePanel.open({ windowId: win.id }); // Chrome / Edge
+    } else {
+      throw new Error("side panel is not supported");
+    }
+    if (lastResult && lastResult.query) {
+      await browser.storage.session.set({
+        [HANDOFF_KEY]: { query: lastResult.query, smilesMode: els.smilesToggle.checked, ts: Date.now() },
+      });
+    }
+    window.close();
+  } catch (err) {
+    console.warn(err);
+    setStatus(t("sidePanelFailed"));
+  }
+}
+
+async function consumeHandoff() {
+  const stored = await browser.storage.session.get(HANDOFF_KEY);
+  const h = stored[HANDOFF_KEY];
+  if (!h) return;
+  await browser.storage.session.remove(HANDOFF_KEY);
+  if (typeof h.query !== "string" || Date.now() - h.ts > HANDOFF_TTL_MS) return;
+  els.smilesToggle.checked = !!h.smilesMode;
+  els.input.value = h.query;
+  runQuery(h.query);
+}
+
+if (els.openSide) els.openSide.addEventListener("click", openInSidePanel);
+if (isSidePanelPage) {
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area === "session" && changes[HANDOFF_KEY]?.newValue) consumeHandoff();
+  });
+  consumeHandoff();
+}
