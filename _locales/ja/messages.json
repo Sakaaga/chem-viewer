@@ -347,5 +347,11 @@
   },
   "clipboardLabelIupac": {
     "message": "IUPAC名"
+  },
+  "openSidePanelTitle": {
+    "message": "サイドパネルで開く（閉じずに表示し続けられます）"
+  },
+  "sidePanelFailed": {
+    "message": "サイドパネルを開けませんでした。ツールバーのアイコンを右クリックして開いてください。"
   }
 }

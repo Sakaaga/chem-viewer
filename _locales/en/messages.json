@@ -347,5 +347,11 @@
   },
   "clipboardLabelIupac": {
     "message": "IUPAC name"
+  },
+  "openSidePanelTitle": {
+    "message": "Open in side panel (stays open while you browse)"
+  },
+  "sidePanelFailed": {
+    "message": "Could not open the side panel. Try right-clicking the toolbar icon."
   }
 }
